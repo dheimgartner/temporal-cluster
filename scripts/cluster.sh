@@ -2,11 +2,12 @@
 set -euo pipefail
 
 CLUSTER="temporal-lab"
-WD="/home/daniheimi/github/temporal-cluster"
+WD="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MANIFESTS="${WD}/manifests"
 KIND_YAML="${MANIFESTS}/kind.yaml"
 TEMPORAL_YAML="${MANIFESTS}/temporal.yaml"
 WORKER_YAML="${MANIFESTS}/worker.yaml"
+HELLO_WORLD="${WD}/automations/hello-world"
 
 cmd_create_cluster() {
     kind create cluster --name "$CLUSTER" --config "$KIND_YAML"
@@ -20,13 +21,17 @@ cmd_deploy_temporal() {
 }
 
 cmd_deploy_worker() {
-    ## make sure the image hello-world-worker:dev is available
+    (cd "$HELLO_WORLD" && bash scripts/build_image.sh)
     kind load docker-image hello-world-worker:dev --name "$CLUSTER"
     kubectl --context "kind-${CLUSTER}" apply -f "$WORKER_YAML"
+    # same image tag on every build, so restart to pick up new code
+    kubectl --context "kind-${CLUSTER}" rollout restart deployment/hello-world-worker
+    kubectl --context "kind-${CLUSTER}" rollout status deployment/hello-world-worker --timeout=180s
+    echo "🦀 Done. Worker is up and running."
 }
 
 cmd_test_run() {
-    ## use uv to run automations/hello-world/src/hello_world/starter.py
+    uv run --directory "$HELLO_WORLD" python -m hello_world.starter
 }
 
 cmd_purge() {
