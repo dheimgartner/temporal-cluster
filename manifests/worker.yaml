@@ -1,0 +1,17 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: orders-worker }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: orders-worker } }
+  template:
+    metadata: { labels: { app: orders-worker } }
+    spec:
+      terminationGracePeriodSeconds: 90
+      containers:
+        - name: worker
+          image: orders-worker:dev
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: TEMPORAL_ADDRESS, value: "temporal:7233" }
+            - { name: TEMPORAL_NAMESPACE, value: "default" }
